@@ -25,8 +25,8 @@ jobs:
       - uses: julia-actions/cache@9353db09a0f2bbbdec6f41791918c75d37391b36 # v3.5.0
         with:
           delete-old-caches: false
-      - run: julia --project=web -e 'using Pkg; Pkg.instantiate()'
-      - run: julia --project=web web/build.jl
+      - run: julia --color=yes --project=web -e 'using Pkg; Pkg.instantiate()'
+      - run: julia --color=yes --project=web web/build.jl
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: web/dist
