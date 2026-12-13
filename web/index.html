@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oceananigans in WebAssembly</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--ink:#f2f7fb;--sky:#8fd3ff;--pink:#ff5c8a;--mute:#a9c3d8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 48px}
+h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 10px}
+.lede{color:var(--mute);max-width:68ch;margin:0 0 22px}
+.stage{position:relative;background:#06182b;border-radius:6px;overflow:hidden}
+canvas{display:block;width:100%;aspect-ratio:4/1;image-rendering:auto}
+.tag{position:absolute;top:10px;font-size:13px;color:#06182b;background:rgba(255,255,255,.8);padding:2px 8px;border-radius:3px}
+.tag.l{left:10px}.tag.r{right:10px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:16px 0 6px}
+button,select{font:inherit;font-size:16px;min-height:44px;padding:0 18px;border-radius:4px;border:1px solid var(--sky);background:transparent;color:var(--ink);cursor:pointer}
+button.go{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:600}
+button:focus-visible,select:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+label{color:var(--mute);font-size:15px;display:flex;gap:8px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:22px 0}
+.stat b{display:block;font-weight:300;font-size:34px;line-height:1.1;color:var(--sky)}
+.stat span{color:var(--mute);font-size:14px}
+#msg{min-height:1.5em;color:var(--pink)}
+h2{font-weight:400;font-size:24px;margin:34px 0 8px}
+p,li{max-width:72ch}
+code{font-size:14px;color:var(--sky);overflow-wrap:anywhere}
+pre{overflow-x:auto;background:#06182b;padding:14px;border-radius:6px;font-size:13px;line-height:1.45}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>A real Oceananigans model, stepping in your browser</h1>
+<p class="lede">Dense water (blue) and light water (orange) start side by side and slump into two gravity currents. Every step is Oceananigans' own <code>time_step!</code>, compiled from Julia to WebAssembly. No Julia runtime and no server are involved.</p>
+
+<div class="stage">
+  <canvas id="cv" width="1024" height="256" aria-label="Buoyancy field of the lock-exchange simulation"></canvas>
+  <span class="tag l">dense</span><span class="tag r">light</span>
+</div>
+
+<div class="bar">
+  <button id="play" class="go">Play</button>
+  <button id="reset">Reset</button>
+  <label for="spf">Steps per frame
+    <select id="spf"><option>1</option><option>2</option><option selected>5</option><option>10</option><option>20</option></select>
+  </label>
+</div>
+<div id="msg" role="status">Loading the {{WASM_KB}} KB module…</div>
+
+<div class="stats">
+  <div class="stat"><b id="t">0.0 s</b><span>model time</span></div>
+  <div class="stat"><b id="it">0</b><span>iterations</span></div>
+  <div class="stat"><b id="ms">–</b><span>ms per time step here</span></div>
+  <div class="stat"><b>{{NATIVE_MS}}</b><span>ms per step in native Julia on the build machine (1 thread)</span></div>
+</div>
+
+<h2>What is running</h2>
+<ul>
+  <li>A 2D <code>HydrostaticFreeSurfaceModel</code> on a 128 × 32 <code>RectilinearGrid</code> (Bounded, Flat, Bounded), 2 m × 0.5 m.</li>
+  <li>It uses <code>BuoyancyTracer</code>, WENO momentum and tracer advection, <code>ScalarDiffusivity(ν=κ=1e-4)</code>, an <code>ExplicitFreeSurface</code> (g = 0.1) and quasi-Adams–Bashforth 2 with Δt = 0.02 s.</li>
+  <li>The model is built in ordinary Julia. WasmTarget.jl then compiles <code>time_step!</code> into a WasmGC module, with the model embedded as constant data.</li>
+  <li>Checked on every build in Binaryen's interpreter: after 20 steps, an XOR hash of every value in u, v, b and η, halos included, is identical to native Julia.</li>
+</ul>
+
+<h2>How it was compiled</h2>
+<pre>using WasmTarget, Oceananigans, KernelAbstractions
+const KA = KernelAbstractions
+
+# Run KernelAbstractions CPU kernels serially (no Threads.@spawn in Wasm)
+WasmTarget.@wasm_overlay function KA.__run(obj, ndrange, iterspace, args, dynamic, static_threads)
+    KA.__thread_run(1, length(iterspace), 0, obj, ndrange, iterspace, args, dynamic)
+    return nothing
+end
+
+const MODEL = HydrostaticFreeSurfaceModel(grid; ...)   # built natively
+set!(MODEL, b = (x, z) -> x &lt; 1 ? -0.01 : 0.01)
+
+step_n(n::Int32) = (for _ in 1:n; time_step!(MODEL, 0.02; callbacks=()); end; MODEL.clock.time)
+b_at(i::Int32, k::Int32) = @inbounds MODEL.tracers.b[i, 1, k]
+
+bytes = WasmTarget.compile([WasmTarget.Entry(step_n, (Int32,)),
+                            WasmTarget.Entry(b_at, (Int32, Int32))])</pre>
+<p>WasmGC needs Chrome or Edge 119+, Firefox 120+ or Safari 18.2+.</p>
+</main>
+<script>
+{
+const NX = 128, NZ = 32, BMAX = 0.01;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const off = document.createElement('canvas'); off.width = NX; off.height = NZ;
+const octx = off.getContext('2d'), img = octx.createImageData(NX, NZ);
+const $ = id => document.getElementById(id);
+const play = $('play'), msg = $('msg');
+const dense = [11, 60, 140], mid = [232, 238, 242], light = [228, 87, 46];
+const mix = (a, b, s) => a.map((v, j) => v + (b[j] - v) * s);
+let bytes = null, ex = null, running = false, iter = 0, avg = null;
+
+async function boot() {
+  const mod = await WebAssembly.instantiate(bytes, {dart: {stackTraceGetCurrent: () => new Error().stack}});
+  ex = mod.instance.exports; iter = 0; avg = null;
+  draw(0);
+}
+
+function draw(t) {
+  const d = img.data;
+  for (let k = 1; k <= NZ; k++) for (let i = 1; i <= NX; i++) {
+    const s = Math.max(-1, Math.min(1, ex.b_at(i, k) / BMAX));
+    const c = s < 0 ? mix(mid, dense, -s) : mix(mid, light, s);
+    const p = 4 * ((NZ - k) * NX + (i - 1));
+    d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
+  }
+  octx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(off, 0, 0, cv.width, cv.height);
+  $('t').textContent = t.toFixed(1) + ' s';
+  $('it').textContent = iter;
+  if (avg !== null) $('ms').textContent = avg.toFixed(2);
+}
+
+function frame() {
+  if (!running) return;
+  const n = +$('spf').value, t0 = performance.now();
+  const t = ex.step_n(n);
+  const dt = (performance.now() - t0) / n;
+  avg = avg === null ? dt : 0.9 * avg + 0.1 * dt;
+  iter += n;
+  draw(t);
+  requestAnimationFrame(frame);
+}
+
+play.addEventListener('click', () => {
+  if (!ex) return;
+  running = !running;
+  play.textContent = running ? 'Pause' : 'Play';
+  if (running) requestAnimationFrame(frame);
+});
+$('reset').addEventListener('click', async () => {
+  if (!bytes) return;
+  running = false; play.textContent = 'Play';
+  await boot();
+});
+
+(async () => {
+  try {
+    const r = await fetch('model.wasm');
+    if (!r.ok) throw new Error('could not load model.wasm (HTTP ' + r.status + ')');
+    bytes = await r.arrayBuffer();
+    await boot();
+    msg.textContent = '';
+  } catch (e) {
+    msg.textContent = 'This browser could not start the module: ' + e.message + '. WasmGC with exception handling is required.';
+  }
+})();
+}
+</script>
+</body>
+</html>

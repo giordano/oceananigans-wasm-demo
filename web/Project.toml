@@ -1,0 +1,12 @@
+[deps]
+Binaryen_jll = "a54ac8ab-712d-5a0e-8e11-9296c0d3c20e"
+KernelAbstractions = "63c18a36-062a-441e-b654-da1e3ab1ce7c"
+Oceananigans = "9e8cae18-63c1-5223-a75c-80ca9d6e9a09"
+WasmTarget = "9f3a1415-1112-405b-ae89-c61daf9872bd"
+
+[compat]
+Binaryen_jll = "0.130"
+KernelAbstractions = "0.9.48"
+Oceananigans = "0.119"
+WasmTarget = "0.8.1"
+julia = "1.13"
