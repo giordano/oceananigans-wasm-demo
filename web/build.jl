@@ -32,6 +32,7 @@ end
 
 include(joinpath(HERE, "lock_exchange.jl"))
 include(joinpath(HERE, "turbulence.jl"))
+include(joinpath(HERE, "highlight.jl"))
 
 # Wasm rounds each muladd twice, where native Julia fuses most of them; a miscompilation
 # would differ at order one.
@@ -79,5 +80,6 @@ for (sim, name, prefix) in ((LockExchange, "lock_exchange", "LE_"), (Turbulence,
         global page = replace(page, "{{$prefix$key}}" => string(value))
     end
 end
+page = highlight_julia_blocks(page)
 occursin("{{", page) && error("index.html has a placeholder build.jl does not fill")
 write(joinpath(DIST, "index.html"), page)

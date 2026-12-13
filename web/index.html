@@ -39,6 +39,8 @@ h2{font-weight:400;font-size:26px;line-height:1.2;margin:38px 0 8px}
 p,li{max-width:74ch}
 code{font-size:14px;color:var(--sky);overflow-wrap:anywhere}
 pre{overflow-x:auto;background:var(--deep);padding:14px;border-radius:6px;font-size:13px;line-height:1.45}
+pre .c{color:#7d97ad;font-style:italic}pre .k{color:var(--pink)}pre .m{color:#ffb38a}pre .fd{color:var(--sky);font-weight:600}
+pre .f{color:var(--sky)}pre .t{color:#ffd58a}pre .n{color:#c9b2ff}pre .s{color:#9be3b0}pre .o{color:var(--mute)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:8px 40px}
 .tabs{display:flex;border-bottom:1px solid var(--line);margin:6px 0 22px;flex-wrap:wrap}
 .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mute);padding:0 18px;font-size:17px}
@@ -151,7 +153,7 @@ pre{overflow-x:auto;background:var(--deep);padding:14px;border-radius:6px;font-s
 </section>
 
 <h2>How it was compiled</h2>
-<pre>using WasmTarget, Oceananigans, KernelAbstractions
+<pre class="julia">using WasmTarget, Oceananigans, KernelAbstractions
 const KA = KernelAbstractions
 
 # Run KernelAbstractions CPU kernels serially (no threads in Wasm)
