@@ -157,6 +157,6 @@ function verify()
                relative_error(MODEL.pressures.pNHS, REFERENCE.p))
 end
 
-const PLACEHOLDERS = ["N" => N, "DT" => Δt]
+const PLACEHOLDERS = Pair{String, Any}["N" => N, "DT" => Δt]
 
 end # module Turbulence

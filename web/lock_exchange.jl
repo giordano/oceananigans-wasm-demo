@@ -67,6 +67,6 @@ function verify()
                relative_error(MODEL.free_surface.displacement, REFERENCE.η))
 end
 
-const PLACEHOLDERS = ["NX" => Nx, "NZ" => Nz, "LX" => Lx, "H" => H, "DB" => Δb, "DT" => Δt]
+const PLACEHOLDERS = Pair{String, Any}["NX" => Nx, "NZ" => Nz, "LX" => Lx, "H" => H, "DB" => Δb, "DT" => Δt]
 
 end # module LockExchange

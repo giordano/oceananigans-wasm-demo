@@ -67,7 +67,7 @@ function build(sim, name)
     native_ms = (@elapsed sim.advance(Int32(100))) / 100 * 1000
     @info "$name: native time step" native_ms
 
-    return ["NATIVE_MS" => round(native_ms; sigdigits=2), "WASM_KB" => round(Int, length(bytes) / 1000),
+    return Pair{String, Any}["NATIVE_MS" => round(native_ms; sigdigits=2), "WASM_KB" => round(Int, length(bytes) / 1000),
             "VERIFY_STEPS" => sim.NVERIFY, "VERIFY_ERR" => round(err; sigdigits=2), sim.PLACEHOLDERS...]
 end
 
