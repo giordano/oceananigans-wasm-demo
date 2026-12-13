@@ -13,6 +13,10 @@ concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Same as <https://github.com/JuliaCI/julia-buildkite/pull/799>.
+  JULIA_CPU_TARGET: 'generic;x86-64-v3,clone_all;x86-64-v4,+avx512vbmi,+avx512vbmi2,+avx512bitalg,+avx512vpopcntdq,+avx512vnni,+avx512ifma,+gfni,+vaes,+vpclmulqdq,+pclmul,+aes,base(1)'
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,6 +26,7 @@ jobs:
       - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
         with:
           version: '1.13'
+          show-versioninfo: 'true'
       - uses: julia-actions/cache@9353db09a0f2bbbdec6f41791918c75d37391b36 # v3.5.0
         with:
           delete-old-caches: false
