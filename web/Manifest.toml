@@ -2,7 +2,7 @@
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "0974f426f3db878cd02be208bb6692f1aac77a85"
+project_hash = "5804ac23e228557f25dac7e54207f3a59aafa2ab"
 
 [[deps.AbstractFFTs]]
 deps = ["LinearAlgebra"]

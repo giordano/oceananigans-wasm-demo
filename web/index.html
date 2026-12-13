@@ -17,7 +17,7 @@ h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 12
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .tag{position:absolute;bottom:10px;font-size:13px;color:var(--deep);background:rgba(242,247,251,.85);padding:2px 8px;border-radius:3px;pointer-events:none}
 .tag.l{left:10px}.tag.r{right:10px;bottom:auto;top:10px}
-#clock{position:absolute;top:10px;left:10px;font-size:15px;color:var(--ink);background:rgba(6,24,43,.6);padding:2px 8px;border-radius:3px;font-variant-numeric:tabular-nums}
+.clock{position:absolute;top:10px;left:10px;font-size:15px;color:var(--ink);background:rgba(6,24,43,.6);padding:2px 8px;border-radius:3px;font-variant-numeric:tabular-nums}
 .bar{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin:16px 0 6px}
 button,select{font:inherit;font-size:16px;min-height:44px;padding:0 18px;border-radius:4px;border:1px solid var(--sky);background:transparent;color:var(--ink);cursor:pointer}
 button.go{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:600;min-width:96px}
@@ -29,7 +29,7 @@ button:focus-visible,select:focus-visible,.seg input:focus-visible+span,.chk inp
 .seg input:checked+span{background:var(--sky);color:var(--deep);font-weight:600}
 .chk,.sel{color:var(--mute);font-size:15px;display:flex;gap:8px;align-items:center;min-height:44px}
 .chk input{width:20px;height:20px;accent-color:var(--pink)}
-#msg{min-height:1.5em;color:var(--pink)}
+.msg{min-height:1.5em;color:var(--pink)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;margin:18px 0 8px}
 .stat b{display:block;font-weight:300;font-size:34px;line-height:1.1;color:var(--sky);font-variant-numeric:tabular-nums}
 .stat span{color:var(--mute);font-size:14px}
@@ -40,19 +40,35 @@ p,li{max-width:74ch}
 code{font-size:14px;color:var(--sky);overflow-wrap:anywhere}
 pre{overflow-x:auto;background:var(--deep);padding:14px;border-radius:6px;font-size:13px;line-height:1.45}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:8px 40px}
-@media(max-width:600px){.tag{display:none}#clock{font-size:12px;top:4px;left:4px;padding:0 5px}}
+.tabs{display:flex;border-bottom:1px solid var(--line);margin:6px 0 22px;flex-wrap:wrap}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mute);padding:0 18px;font-size:17px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--pink);font-weight:600}
+.tgrid{display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);gap:24px 32px;align-items:start}
+.tgrid .bar{margin-top:0}
+.stage.sq{aspect-ratio:1/1}
+.stats.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:900px){.tgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.tag{display:none}.clock{font-size:12px;top:4px;left:4px;padding:0 5px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-<h1>Two gravity currents, computed by Oceananigans in your browser</h1>
-<p class="lede">Dense water on the left and light water on the right are released at once. The dense water runs along the bottom and the light water along the top, at the speed theory predicts. Every step is Oceananigans' own <code>time_step!</code>, compiled from Julia to WebAssembly. No Julia runtime and no server are involved.</p>
+<h1>Oceananigans, running in your browser</h1>
+<p class="lede">Two ocean simulations. Every step is Oceananigans' own <code>time_step!</code>, compiled from Julia to WebAssembly. No Julia runtime and no server are involved.</p>
+
+<div class="tabs" role="tablist" aria-label="Simulation">
+  <button role="tab" id="tab-le" aria-selected="true" aria-controls="pane-le">Gravity currents</button>
+  <button role="tab" id="tab-tu" aria-selected="false" aria-controls="pane-tu" tabindex="-1">2D turbulence</button>
+</div>
+
+<section id="pane-le" role="tabpanel" aria-labelledby="tab-le">
+<p class="lede">Dense water on the left and light water on the right are released at once. The dense water runs along the bottom and the light water along the top, at the speed theory predicts.</p>
 
 <div class="stage" id="stage">
   <canvas id="field" aria-label="Simulated field of the lock-exchange flow"></canvas>
   <canvas id="dots" aria-hidden="true"></canvas>
-  <span id="clock">t = 0.0 s</span>
+  <span id="clock" class="clock">t = 0.0 s</span>
   <span class="tag l">dense</span><span class="tag r">light</span>
 </div>
 
@@ -69,32 +85,71 @@ pre{overflow-x:auto;background:var(--deep);padding:14px;border-radius:6px;font-s
     <select id="spf"><option value="0" selected>Auto</option><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select>
   </label>
 </div>
-<div id="msg" role="status">Loading the {{WASM_KB}} KB module…</div>
+<div id="msg" class="msg" role="status">Loading the {{LE_WASM_KB}} KB module…</div>
 
 <div class="stats">
   <div class="stat"><b id="it">0</b><span>time steps</span></div>
   <div class="stat"><b id="ms">–</b><span>ms per time step in this browser</span></div>
-  <div class="stat"><b>{{NATIVE_MS}}</b><span>ms per time step in native Julia on the build machine (1 thread)</span></div>
+  <div class="stat"><b>{{LE_NATIVE_MS}}</b><span>ms per time step in native Julia on the build machine (1 thread)</span></div>
   <div class="stat"><b id="speed" class="hot">–</b><span>front speed so far, theory ½√(g′H) = <span id="theory"></span> m/s</span></div>
 </div>
 
 <h2>The fronts move at the speed theory predicts</h2>
 <canvas class="chart" id="chart" aria-label="Front positions over time against theory"></canvas>
-<p>The solid lines show where each current's nose is, read from the buoyancy field along the bottom and top of the tank. The dashed lines are the energy-conserving theory for a full-depth lock exchange: both fronts move at ½√(g′H). Here g′ = {{DB}} m s⁻² is the buoyancy difference and H = {{H}} m is the depth.</p>
+<p>The solid lines show where each current's nose is, read from the buoyancy field along the bottom and top of the tank. The dashed lines are the energy-conserving theory for a full-depth lock exchange: both fronts move at ½√(g′H). Here g′ = {{LE_DB}} m s⁻² is the buoyancy difference and H = {{LE_H}} m is the depth.</p>
 
-<div class="cols">
-<div>
 <h2>What is running</h2>
 <ul>
-  <li>A 2D <code>HydrostaticFreeSurfaceModel</code> on a {{NX}} × {{NZ}} <code>RectilinearGrid</code> (Bounded, Flat, Bounded), {{LX}} m × {{H}} m.</li>
-  <li>It uses <code>BuoyancyTracer</code>, WENO momentum and tracer advection, <code>ScalarDiffusivity(ν=κ=2e-5)</code> and an <code>ExplicitFreeSurface</code> (g = 0.1). The time-stepper is quasi-Adams–Bashforth 2 with Δt = {{DT}} s.</li>
+  <li>A 2D <code>HydrostaticFreeSurfaceModel</code> on a {{LE_NX}} × {{LE_NZ}} <code>RectilinearGrid</code> (Bounded, Flat, Bounded), {{LE_LX}} m × {{LE_H}} m.</li>
+  <li>It uses <code>BuoyancyTracer</code>, WENO momentum and tracer advection, <code>ScalarDiffusivity(ν=κ=2e-5)</code> and an <code>ExplicitFreeSurface</code> (g = 0.1). The time-stepper is quasi-Adams–Bashforth 2 with Δt = {{LE_DT}} s.</li>
   <li>Shear ∂u/∂z is the vorticity of a hydrostatic flow. It shows the layer where the two currents slide past each other.</li>
   <li>The particles are drawn by this page. They follow the model's velocity, interpolated between cells, and keep the colour of the side they started on.</li>
   <li>The model is built in ordinary Julia. WasmTarget.jl then compiles <code>time_step!</code> into a WasmGC module, with the model embedded as constant data.</li>
-  <li>Every build checks the compiled code against native Julia. After {{VERIFY_STEPS}} steps in Binaryen's interpreter, b, u, w and η differ from native by at most {{VERIFY_ERR}} of each field's largest value. They aren't identical because Wasm has no fused multiply-add, so each <code>muladd</code> is rounded twice.</li>
+  <li>Every build checks the compiled code against native Julia. After {{LE_VERIFY_STEPS}} steps in Binaryen's interpreter, b, u, w and η differ from native by at most {{LE_VERIFY_ERR}} of each field's largest value. They aren't identical because Wasm has no fused multiply-add, so each <code>muladd</code> is rounded twice.</li>
 </ul>
+</section>
+
+<section id="pane-tu" role="tabpanel" aria-labelledby="tab-tu" hidden>
+<p class="lede">Random swirls on a doubly periodic square. Small eddies merge into ever larger vortices. In two dimensions, energy moves to large scales while enstrophy, the squared vorticity, moves to small scales, where it is dissipated.</p>
+<div class="tgrid">
+  <div class="stage sq" id="t-stage">
+    <canvas id="t-field" aria-label="Simulated vorticity of the two-dimensional turbulence"></canvas>
+    <canvas id="t-dots" aria-hidden="true"></canvas>
+    <span id="t-clock" class="clock">t = 0</span>
+  </div>
+  <div>
+    <div class="bar">
+      <button id="t-play" class="go">Play</button>
+      <button id="t-reset">Reset</button>
+      <div class="seg" role="radiogroup" aria-label="Field">
+        <label><input type="radio" name="tfield" value="z" checked><span>Vorticity</span></label>
+        <label><input type="radio" name="tfield" value="s"><span>Speed</span></label>
+      </div>
+      <label class="chk"><input type="checkbox" id="t-particles" checked> Particles</label>
+      <label class="sel" for="t-spf">Steps per frame
+        <select id="t-spf"><option value="0" selected>Auto</option><option>1</option><option>2</option><option>4</option><option>8</option></select>
+      </label>
+    </div>
+    <div id="t-msg" class="msg" role="status">Loading the {{TU_WASM_KB}} KB module…</div>
+    <div class="stats two">
+      <div class="stat"><b id="t-it">0</b><span>time steps</span></div>
+      <div class="stat"><b id="t-ms">–</b><span>ms per time step in this browser</span></div>
+      <div class="stat"><b id="t-e" class="hot">–</b><span>energy left since t = 50</span></div>
+      <div class="stat"><b id="t-z">–</b><span>enstrophy left since t = 50</span></div>
+    </div>
+    <canvas class="chart" id="t-chart" aria-label="Energy and enstrophy over time, relative to their values at t = 50"></canvas>
+  </div>
 </div>
-<div>
+
+<h2>What is running</h2>
+<ul>
+  <li>This is Oceananigans' <code>two_dimensional_turbulence.jl</code> example: a <code>NonhydrostaticModel</code> on a {{TU_N}} × {{TU_N}} <code>RectilinearGrid</code> (Periodic, Periodic, Flat), 2π × 2π, with <code>UpwindBiased(order=5)</code> advection and <code>ScalarDiffusivity(ν=1e-5)</code>. The velocities start as uniform random noise. The time-stepper is third-order Runge–Kutta with Δt = {{TU_DT}}.</li>
+  <li>The first 50 time units damp most of the grid-scale noise of the random start. From then on, the chart shows energy ½⟨u² + v²⟩ and enstrophy ½⟨ζ²⟩ on a log scale, relative to their values at t = 50.</li>
+  <li>The model's pressure solver normally runs FFTW through <code>ccall</code>, which WebAssembly can't do. Here it runs a radix-2 FFT written in Julia instead, natively and in the browser alike. Its results agree with FFTW to 1e-15.</li>
+  <li>One step takes {{TU_NATIVE_MS}} ms in native Julia on the build machine (1 thread), with the same FFT. After {{TU_VERIFY_STEPS}} steps in Binaryen's interpreter, u, v and the pressure differ from native by at most {{TU_VERIFY_ERR}} of each field's largest value.</li>
+</ul>
+</section>
+
 <h2>How it was compiled</h2>
 <pre>using WasmTarget, Oceananigans, KernelAbstractions
 const KA = KernelAbstractions
@@ -107,7 +162,9 @@ end
 # Unfused muladd: ~9x faster than emulating fma
 WasmTarget.@wasm_overlay Base.muladd(x::Float64, y::Float64, z::Float64) = x * y + z
 
-const MODEL = lock_exchange()   # built natively
+const MODEL = lock_exchange()   # built natively, embedded as constant data
+# For the turbulence, FFTBasedPoissonSolver is built without FFTW plans and
+# solve! runs a radix-2 FFT in Julia: FFTW's ccalls can't run in Wasm
 
 advance(n::Int32) = (for _ in 1:n; time_step!(MODEL, Δt; callbacks=()); end; MODEL.clock.time)
 snapshot()        # b, u, w as Float32 into linear memory
@@ -116,20 +173,9 @@ WasmTarget.compile([WasmTarget.Entry(advance, (Int32,)),
                     WasmTarget.Entry(snapshot, ())];
                    config = WasmTarget.Config(opt_level=:O3))</pre>
 <p>WasmGC needs Chrome or Edge 119+, Firefox 120+ or Safari 18.2+.</p>
-</div>
-</div>
 </main>
 <script>
-{
-const NX = {{NX}}, NZ = {{NZ}}, LX = {{LX}}, H = {{H}}, DB = {{DB}}, N = NX * NZ;
-const DX = LX / NX, DZ = H / NZ, U_THEORY = 0.5 * Math.sqrt(DB * H), NP = 3000;
-const $ = id => document.getElementById(id);
-const fieldCv = $('field'), dotsCv = $('dots'), chartCv = $('chart');
-const fctx = fieldCv.getContext('2d'), dctx = dotsCv.getContext('2d'), cctx = chartCv.getContext('2d');
-const off = document.createElement('canvas'); off.width = NX; off.height = NZ;
-const octx = off.getContext('2d'), img = octx.createImageData(NX, NZ);
-const play = $('play'), msg = $('msg');
-$('theory').textContent = U_THEORY.toFixed(3);
+const PANES = {};
 
 // colour maps: [position, r, g, b] stops
 const MAPS = {
@@ -148,6 +194,25 @@ for (const k in MAPS) {
   }
   LUT[k] = lut;
 }
+
+function sizeCanvas(cv) {
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * d), h = Math.round(r.height * d);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; return true; }
+  return false;
+}
+
+// ---- Lock exchange ----
+{
+const NX = {{LE_NX}}, NZ = {{LE_NZ}}, LX = {{LE_LX}}, H = {{LE_H}}, DB = {{LE_DB}}, N = NX * NZ;
+const DX = LX / NX, DZ = H / NZ, U_THEORY = 0.5 * Math.sqrt(DB * H), NP = 3000;
+const $ = id => document.getElementById(id);
+const fieldCv = $('field'), dotsCv = $('dots'), chartCv = $('chart');
+const fctx = fieldCv.getContext('2d'), dctx = dotsCv.getContext('2d'), cctx = chartCv.getContext('2d');
+const off = document.createElement('canvas'); off.width = NX; off.height = NZ;
+const octx = off.getContext('2d'), img = octx.createImageData(NX, NZ);
+const play = $('play'), msg = $('msg');
+$('theory').textContent = U_THEORY.toFixed(3);
 
 let bytes = null, ex = null, running = false, iter = 0, t = 0, avg = null;
 let F = null, scale = {q: 1, s: 0.05}, mode = 'b', hist = [];
@@ -211,13 +276,6 @@ function fronts() {
   const top = (NZ - 1) * NX;
   for (let i = 0; i < NX; i++) if (F[top + i] > 0) { light = i * DX; break; }
   return [dense, light];
-}
-
-function sizeCanvas(cv) {
-  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
-  const w = Math.round(r.width * d), h = Math.round(r.height * d);
-  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; return true; }
-  return false;
 }
 
 function drawField() {
@@ -336,6 +394,7 @@ play.addEventListener('click', () => {
   play.textContent = running ? 'Pause' : 'Play';
   if (running) requestAnimationFrame(frame);
 });
+PANES.le = {pause: () => { running = false; play.textContent = 'Play'; }, show: () => {}};
 $('reset').addEventListener('click', async () => {
   if (!bytes) return;
   running = false; play.textContent = 'Play';
@@ -349,8 +408,8 @@ ro.observe($('stage')); ro.observe(chartCv);
 
 (async () => {
   try {
-    const r = await fetch('model.wasm');
-    if (!r.ok) throw new Error('could not load model.wasm (HTTP ' + r.status + ')');
+    const r = await fetch('lock_exchange.wasm');
+    if (!r.ok) throw new Error('could not load lock_exchange.wasm (HTTP ' + r.status + ')');
     bytes = await r.arrayBuffer();
     await boot();
     msg.textContent = '';
@@ -358,6 +417,236 @@ ro.observe($('stage')); ro.observe(chartCv);
     msg.textContent = 'This browser could not start the module: ' + e.message + '. WasmGC is required.';
   }
 })();
+}
+
+// ---- 2D turbulence ----
+{
+const NT = {{TU_N}}, M = NT * NT, LT = 2 * Math.PI, D = LT / NT, NP = 4000, T0 = 50;
+const $ = id => document.getElementById(id);
+const fieldCv = $('t-field'), dotsCv = $('t-dots'), chartCv = $('t-chart');
+const fctx = fieldCv.getContext('2d'), dctx = dotsCv.getContext('2d'), cctx = chartCv.getContext('2d');
+const off = document.createElement('canvas'); off.width = NT; off.height = NT;
+const octx = off.getContext('2d'), img = octx.createImageData(NT, NT);
+const play = $('t-play'), msg = $('t-msg');
+const SAMPLE = new Float32Array(M / 8), spd = new Float32Array(M);
+const px = new Float32Array(NP), py = new Float32Array(NP);
+
+let bytes = null, ex = null, running = false, iter = 0, t = 0, avg = null, loading = null;
+let F = null, scale = {z: 1, s: 0.3}, mode = 'z', hist = [], ref = null;
+
+function seed() {
+  for (let p = 0; p < NP; p++) { px[p] = Math.random() * LT; py[p] = Math.random() * LT; }
+  dctx.clearRect(0, 0, dotsCv.width, dotsCv.height);
+}
+
+function read() {
+  ex.snapshot();
+  F = new Float32Array(ex.memory.buffer, 0, 3 * M);
+}
+
+const wrap = x => x - LT * Math.floor(x / LT);
+
+// velocity at (x, y), bilinear between cell centres of the periodic grid
+function vel(x, y) {
+  const fx = wrap(x) / D - 0.5 + NT, fy = wrap(y) / D - 0.5 + NT;
+  const i0 = Math.floor(fx), j0 = Math.floor(fy), a = fx - i0, c = fy - j0;
+  const i = i0 % NT, j = j0 % NT, ip = (i + 1) % NT, jp = (j + 1) % NT;
+  const n00 = j * NT + i, n10 = j * NT + ip, n01 = jp * NT + i, n11 = jp * NT + ip;
+  const w00 = (1 - a) * (1 - c), w10 = a * (1 - c), w01 = (1 - a) * c, w11 = a * c;
+  return [
+    w00 * F[M + n00] + w10 * F[M + n10] + w01 * F[M + n01] + w11 * F[M + n11],
+    w00 * F[2 * M + n00] + w10 * F[2 * M + n10] + w01 * F[2 * M + n01] + w11 * F[2 * M + n11],
+  ];
+}
+
+function advect(dt) {
+  for (let p = 0; p < NP; p++) {
+    const [u1, v1] = vel(px[p], py[p]);
+    const [u2, v2] = vel(px[p] + 0.5 * dt * u1, py[p] + 0.5 * dt * v1);
+    px[p] = wrap(px[p] + dt * u2); py[p] = wrap(py[p] + dt * v2);
+  }
+}
+
+// energy ½⟨u² + v²⟩ and enstrophy ½⟨ζ²⟩, and colour ranges
+function derived() {
+  let e = 0, z = 0;
+  for (let n = 0; n < M; n++) {
+    const u = F[M + n], v = F[2 * M + n];
+    spd[n] = Math.hypot(u, v);
+    e += u * u + v * v; z += F[n] * F[n];
+  }
+  const pct = (a, q) => {
+    for (let j = 0; j < SAMPLE.length; j++) SAMPLE[j] = Math.abs(a[j * 8]);
+    SAMPLE.sort();
+    return SAMPLE[Math.floor(q * SAMPLE.length)];
+  };
+  // smoothed so that the picture doesn't flicker
+  scale.z = Math.max(0.8 * scale.z + 0.2 * pct(F, 0.99), 1e-6);
+  scale.s = Math.max(0.8 * scale.s + 0.2 * pct(spd, 0.99), 1e-6);
+  return [e / (2 * M), z / (2 * M)];
+}
+
+function drawField() {
+  const d = img.data, lut = LUT[mode === 'z' ? 'q' : 's'];
+  for (let j = 0; j < NT; j++) for (let i = 0; i < NT; i++) {
+    const n = j * NT + i;
+    const x = mode === 'z' ? 0.5 + 0.5 * F[n] / scale.z : spd[n] / scale.s;
+    const l = 3 * Math.round(255 * Math.min(Math.max(x, 0), 1));
+    const p = 4 * ((NT - 1 - j) * NT + i);
+    d[p] = lut[l]; d[p + 1] = lut[l + 1]; d[p + 2] = lut[l + 2]; d[p + 3] = 255;
+  }
+  octx.putImageData(img, 0, 0);
+  sizeCanvas(fieldCv);
+  fctx.imageSmoothingEnabled = true; fctx.imageSmoothingQuality = 'high';
+  fctx.drawImage(off, 0, 0, fieldCv.width, fieldCv.height);
+}
+
+function drawDots() {
+  if (sizeCanvas(dotsCv)) dctx.clearRect(0, 0, dotsCv.width, dotsCv.height);
+  const W = dotsCv.width, Hc = dotsCv.height, r = Math.min(Math.max(W / 500, 1.2), 2.6);
+  if (!$('t-particles').checked) { dctx.clearRect(0, 0, W, Hc); return; }
+  dctx.globalCompositeOperation = 'destination-out';
+  dctx.fillStyle = 'rgba(0,0,0,0.12)';
+  dctx.fillRect(0, 0, W, Hc);
+  dctx.globalCompositeOperation = 'source-over';
+  dctx.fillStyle = 'rgba(242,247,251,0.85)';
+  for (let p = 0; p < NP; p++) dctx.fillRect(px[p] / LT * W - r / 2, (1 - py[p] / LT) * Hc - r / 2, r, r);
+}
+
+function drawChart() {
+  sizeCanvas(chartCv);
+  const d = window.devicePixelRatio || 1, W = chartCv.width, Hc = chartCv.height;
+  const L = 52 * d, R = 16 * d, T = 26 * d, B = 36 * d;
+  const tmax = Math.max(200, Math.ceil(t / 100) * 100);
+  const lo = Math.min(-2, Math.floor(Math.log10(Math.min(...hist.map(h => h[2] / ref[1]), 1))));
+  const X = s => L + (W - L - R) * (s - T0) / (tmax - T0);
+  const Y = q => T + (Hc - T - B) * Math.log10(Math.max(q, 10 ** lo)) / lo;
+  cctx.clearRect(0, 0, W, Hc);
+  cctx.font = `${13 * d}px "Hanken Grotesk", system-ui, sans-serif`;
+  cctx.strokeStyle = '#1d3d5e'; cctx.fillStyle = '#a9c3d8'; cctx.lineWidth = d;
+  for (let k = 0; k >= lo; k--) {
+    cctx.beginPath(); cctx.moveTo(L, Y(10 ** k)); cctx.lineTo(W - R, Y(10 ** k)); cctx.stroke();
+    cctx.textAlign = 'right'; cctx.textBaseline = 'middle';
+    cctx.fillText(k === 0 ? '1' : k === -1 ? '0.1' : '10' + '⁻' + '⁰¹²³⁴⁵⁶⁷⁸⁹'[-k], L - 8 * d, Y(10 ** k));
+  }
+  const dt = tmax > 400 ? 100 : 50;
+  for (let s = T0; s <= tmax; s += dt) {
+    cctx.textAlign = s + dt > tmax ? 'right' : 'center'; cctx.textBaseline = 'top';
+    cctx.fillText('t = ' + s, s + dt > tmax ? W - R : X(s), Hc - B + 10 * d);
+  }
+  if (!ref) {
+    cctx.textAlign = 'center'; cctx.textBaseline = 'middle';
+    cctx.fillText(`the chart starts at t = ${T0}`, L + (W - L - R) / 2, T + (Hc - T - B) / 2);
+    return;
+  }
+  for (const [j, col, label] of [[1, '#ff5c8a', 'energy'], [2, '#8fd3ff', 'enstrophy']]) {
+    if (hist.length < 2) continue;
+    cctx.strokeStyle = col; cctx.lineWidth = 2.5 * d; cctx.beginPath();
+    hist.forEach((h, n) => n ? cctx.lineTo(X(h[0]), Y(h[j] / ref[j - 1])) : cctx.moveTo(X(h[0]), Y(h[j] / ref[j - 1])));
+    cctx.stroke();
+    const h = hist[hist.length - 1];
+    // energy above its line, enstrophy below its line, so that the two labels never meet
+    cctx.fillStyle = col; cctx.textAlign = 'right'; cctx.textBaseline = j === 1 ? 'bottom' : 'top';
+    cctx.fillText(label, X(h[0]), Y(h[j] / ref[j - 1]) + (j === 1 ? -6 : 6) * d);
+  }
+}
+
+function render() {
+  const [e, z] = derived();
+  drawField();
+  drawDots();
+  if (!ref && t >= T0 - 1e-9) ref = [e, z];
+  if (ref && (!hist.length || t - hist[hist.length - 1][0] >= 0.5)) hist.push([t, e, z]);
+  drawChart();
+  $('t-clock').textContent = 't = ' + t.toFixed(1);
+  $('t-it').textContent = iter.toLocaleString();
+  if (avg !== null) $('t-ms').textContent = avg.toFixed(1);
+  if (ref) {
+    $('t-e').textContent = (100 * e / ref[0]).toPrecision(3) + '%';
+    $('t-z').textContent = (100 * z / ref[1]).toPrecision(2) + '%';
+  }
+}
+
+function frame() {
+  if (!running) return;
+  let n = +$('t-spf').value;
+  if (n === 0) n = avg === null ? 1 : Math.min(8, Math.max(1, Math.round(12 / avg)));
+  const t0 = performance.now();
+  const tnew = ex.advance(n);
+  const dt = (performance.now() - t0) / n;
+  avg = avg === null ? dt : 0.9 * avg + 0.1 * dt;
+  iter += n;
+  read();
+  advect(tnew - t);
+  t = tnew;
+  render();
+  requestAnimationFrame(frame);
+}
+
+async function boot() {
+  const mod = await WebAssembly.instantiate(bytes, {dart: {stackTraceGetCurrent: () => new Error().stack}});
+  ex = mod.instance.exports; iter = 0; t = 0; avg = null; hist = []; ref = null; scale = {z: 1, s: 0.3};
+  $('t-e').textContent = '–'; $('t-z').textContent = '–'; $('t-ms').textContent = '–';
+  seed(); read(); render();
+}
+
+function pause() { running = false; play.textContent = 'Play'; }
+
+play.addEventListener('click', () => {
+  if (!ex) return;
+  running = !running;
+  play.textContent = running ? 'Pause' : 'Play';
+  if (running) requestAnimationFrame(frame);
+});
+$('t-reset').addEventListener('click', async () => {
+  if (!bytes) return;
+  pause();
+  await boot();
+});
+for (const r of document.querySelectorAll('input[name=tfield]'))
+  r.addEventListener('change', () => { mode = r.value; if (ex) render(); });
+$('t-particles').addEventListener('change', () => { if (ex) drawDots(); });
+const ro = new ResizeObserver(() => { if (ex) render(); });
+ro.observe($('t-stage')); ro.observe(chartCv);
+
+// loaded when its tab first opens
+function load() {
+  loading ??= (async () => {
+    try {
+      const r = await fetch('turbulence.wasm');
+      if (!r.ok) throw new Error('could not load turbulence.wasm (HTTP ' + r.status + ')');
+      bytes = await r.arrayBuffer();
+      await boot();
+      msg.textContent = '';
+    } catch (e) {
+      msg.textContent = 'This browser could not start the module: ' + e.message + '. WasmGC is required.';
+    }
+  })();
+}
+
+PANES.tu = {pause, show: load};
+}
+
+// ---- tabs ----
+{
+const tabs = [...document.querySelectorAll('[role=tab]')];
+function select(tab) {
+  for (const t of tabs) {
+    const on = t === tab, pane = document.getElementById(t.getAttribute('aria-controls'));
+    t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; pane.hidden = !on;
+    const key = t.id.slice(4);
+    if (on) PANES[key].show(); else PANES[key].pause();
+  }
+  history.replaceState(null, '', tab.id === 'tab-tu' ? '#turbulence' : location.pathname + location.search);
+}
+tabs.forEach((t, k) => {
+  t.addEventListener('click', () => select(t));
+  t.addEventListener('keydown', e => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (d) { const n = tabs[(k + d + tabs.length) % tabs.length]; n.focus(); select(n); }
+  });
+});
+if (location.hash === '#turbulence') select(tabs[1]);
 }
 </script>
 </body>
